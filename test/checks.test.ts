@@ -85,6 +85,9 @@ describe("length and list checks", () => {
     expect(numberedList(3, 5).run("Steps:\n1. a\n2) b\n3. c").pass).toBe(true);
     expect(numberedList(3, 5).run("1. a\n2. b").reason).toBe("numbered list has 2 items, expected at least 3");
     expect(numberedList(1, 2).run("1. a\n2. b\n3. c").reason).toBe("numbered list has 3 items, expected at most 2");
+    // Both bounds are inclusive.
+    expect(numberedList(2, 3).run("1. a\n2. b\n3. c").pass).toBe(true);
+    expect(numberedList(2, 3).run("1. a\n2. b").pass).toBe(true);
     expect(numberedList(1, 2).run("Version 2.0 is out").reason).toBe("numbered list has 0 items, expected at least 1");
   });
 });
