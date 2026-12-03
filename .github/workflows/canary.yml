@@ -2,9 +2,12 @@ name: Model canary
 
 # Runs the probe suite against the live model on a schedule and compares it with the committed
 # baseline. Nothing in the repo changes between runs: any drift comes from the provider side.
+# Demo project: to keep GitHub Actions spend down, CI does not run on every
+# push or pull request. It runs on the 1st and 16th of each month (about every
+# 15 days) and on demand from the Actions tab (workflow_dispatch).
 on:
   schedule:
-    - cron: "17 6 * * *" # daily, 06:17 UTC
+    - cron: "12 6 1,16 * *"
   workflow_dispatch:
     inputs:
       samples:

@@ -1,5 +1,7 @@
 # model-canary
 
+> **Demo project, demo pipeline.** This repository is a portfolio demo, so its CI is a demo too. To save GitHub Actions minutes it does not run on every push or pull request: it runs on a schedule, on the 1st and 16th of each month (about every 15 days), and on demand from the Actions tab. To use it as a real gate, add `push` and `pull_request` triggers back to the workflow. GitHub pauses scheduled workflows after 60 days without repository activity; re-enable them from the Actions tab.
+
 Scheduled canary that detects model behavior drift without code changes.
 
 Hosted LLMs change under you: a provider updates weights, safety tuning or serving stack behind the
@@ -109,9 +111,9 @@ baseline stores a hash of the system prompt, probe prompts and check names; if t
 
 ## CI
 
-- `.github/workflows/ci.yml` (push and pull requests to `main`): `npm ci`, typecheck, tests and the
+- `.github/workflows/ci.yml` (on the 1st and 16th of each month and on demand): `npm ci`, typecheck, tests and the
   simulated demo. It needs no secrets and is deterministic (seeded simulator).
-- `.github/workflows/canary.yml` (daily cron and manual dispatch): runs the suite against the live
+- `.github/workflows/canary.yml` (on the 1st and 16th of each month and on demand): runs the suite against the live
   model.
   - No `CANARY_API_KEY` secret: the job logs a notice, writes a "skipped" step summary and passes.
   - No committed baseline for the model: it records a candidate, uploads it as the `canary-report`
