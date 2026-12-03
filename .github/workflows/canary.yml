@@ -1,0 +1,75 @@
+name: Model canary
+
+# Runs the probe suite against the live model on a schedule and compares it with the committed
+# baseline. Nothing in the repo changes between runs: any drift comes from the provider side.
+on:
+  schedule:
+    - cron: "17 6 * * *" # daily, 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      samples:
+        description: Samples per probe
+        required: false
+        default: "20"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: model-canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Without the CANARY_API_KEY secret the CLI prints a notice, writes a "skipped" step
+      # summary and exits 0, so forks and unconfigured copies of the repo stay green.
+      - name: Run canary
+        id: canary
+        env:
+          CANARY_API_KEY: ${{ secrets.CANARY_API_KEY }}
+          CANARY_MODEL: ${{ vars.CANARY_MODEL }}
+          CANARY_BASE_URL: ${{ vars.CANARY_BASE_URL }}
+          CANARY_TEMPERATURE: ${{ vars.CANARY_TEMPERATURE }}
+        run: npm run canary -- run --provider openai-compatible --samples "${{ inputs.samples || '20' }}"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: canary-report
+          path: reports/
+          if-no-files-found: ignore
+
+      - name: Open or update the drift issue
+        if: steps.canary.outputs.status == 'drift'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CANARY_MODEL: ${{ vars.CANARY_MODEL }}
+        run: |
+          body=reports/report.md
+          printf '\nWorkflow run: %s/%s/actions/runs/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$body"
+          gh label create model-drift --color B60205 --description "Opened by the scheduled model canary" --force
+          number=$(gh issue list --label model-drift --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body-file "$body"
+          else
+            gh issue create --title "Model drift detected: ${CANARY_MODEL}" --label model-drift --body-file "$body"
+          fi
+
+      - name: Fail on drift
+        if: steps.canary.outputs.status == 'drift'
+        run: |
+          echo "::error title=Model drift::The canary detected behavior drift. See the step summary and the model-drift issue."
+          exit 1
